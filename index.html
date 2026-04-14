@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StreamDeck ESP32</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-zinc-950 text-white min-h-screen flex flex-col items-center p-6">
+
+  <!-- HEADER -->
+  <div class="text-center mb-6">
+    <h1 class="text-3xl font-bold">🎛️ StreamDeck ESP32</h1>
+    <p class="text-zinc-400 text-sm">Bluetooth Controller</p>
+  </div>
+
+  <!-- CONNECT -->
+  <button id="connectBtn"
+    class="px-6 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 transition mb-6">
+    Connect Bluetooth
+  </button>
+
+  <p id="status" class="text-sm text-zinc-400 mb-6">Niet verbonden</p>
+
+  <!-- DIALS -->
+  <div class="grid grid-cols-3 gap-4 mb-6 w-full max-w-md">
+
+    <select id="dial1" class="bg-zinc-800 p-2 rounded">
+      <option value="volume">Volume</option>
+      <option value="brightness">Brightness</option>
+      <option value="zoom">Zoom</option>
+      <option value="micVolume">Mic</option>
+    </select>
+
+    <select id="dial2" class="bg-zinc-800 p-2 rounded">
+      <option value="volume">Volume</option>
+      <option value="brightness">Brightness</option>
+      <option value="zoom">Zoom</option>
+      <option value="micVolume">Mic</option>
+    </select>
+
+    <select id="dial3" class="bg-zinc-800 p-2 rounded">
+      <option value="volume">Volume</option>
+      <option value="brightness">Brightness</option>
+      <option value="zoom">Zoom</option>
+      <option value="micVolume">Mic</option>
+    </select>
+
+  </div>
+
+  <!-- BUTTONS -->
+  <div class="grid grid-cols-3 gap-3 mb-6 w-full max-w-md">
+
+    <button onclick="sendButton('muteVolume')" class="bg-red-500 p-3 rounded-xl">Mute</button>
+    <button onclick="sendButton('muteMic')" class="bg-yellow-500 p-3 rounded-xl">Mic</button>
+    <button onclick="sendButton('screenshot')" class="bg-green-500 p-3 rounded-xl">Shot</button>
+
+  </div>
+
+  <!-- LED COLOR -->
+  <div class="mb-6 text-center">
+    <p class="text-sm text-zinc-400 mb-2">LED Kleur</p>
+    <input type="color" id="colorPicker" value="#3b82f6"/>
+  </div>
+
+  <!-- SEND BUTTON -->
+  <button onclick="applySettings()"
+    class="px-6 py-3 rounded-xl bg-purple-500 hover:bg-purple-600 transition">
+    Instellingen sturen
+  </button>
+
+  <script>
+    // =========================
+    // BLE SETUP
+    // =========================
+
+    const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+    const CHAR_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+
+    let device = null;
+    let characteristic = null;
+
+    const statusEl = document.getElementById("status");
+
+    // CONNECT
+    document.getElementById("connectBtn").onclick = async () => {
+      try {
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }]
+        });
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        characteristic = await service.getCharacteristic(CHAR_UUID);
+
+        statusEl.innerText = "✅ Verbonden met " + device.name;
+      } catch (e) {
+        console.log(e);
+        alert("Bluetooth fout of niet ondersteund");
+      }
+    };
+
+    // SEND FUNCTION
+    function send(cmd) {
+      if (!characteristic) {
+        alert("Niet verbonden!");
+        return;
+      }
+      const data = new TextEncoder().encode(JSON.stringify(cmd));
+      characteristic.writeValue(data);
+    }
+
+    // BUTTON ACTION
+    function sendButton(type) {
+      send({
+        type: "button_press",
+        function: type
+      });
+    }
+
+    // APPLY ALL SETTINGS
+    function applySettings() {
+
+      const dial1 = document.getElementById("dial1").value;
+      const dial2 = document.getElementById("dial2").value;
+      const dial3 = document.getElementById("dial3").value;
+
+      const color = document.getElementById("colorPicker").value;
+
+      send({
+        type: "config",
+        dials: [dial1, dial2, dial3],
+        color: color
+      });
+
+      alert("Instellingen verzonden 🚀");
+    }
+
+    // COLOR CHANGE LIVE
+    document.getElementById("colorPicker").addEventListener("input", (e) => {
+      send({
+        type: "led_color",
+        color: e.target.value
+      });
+    });
+
+  </script>
+
+</body>
+</html>
